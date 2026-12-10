@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: Planning API
+  version: 0.1.0
+  description: |
+    API interne de gestion et de consultation des plannings d'équipe
+
+servers:
+  - url: http://localhost:8000
+    description: Développement local
+
+tags:
+  - name: Teams
+    description: Équipes
+
+security:
+  - session: []
+
+paths:
+  /teams/{id}:
+    get:
+      tags: [Teams]
+      operationId: getTeam
+      summary: Lire une équipe
+      description: Accessible aux membres et aux admins de l'équipe.
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+      responses:
+        "200":
+          description: L'équipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+              example:
+                id: team_a1
+                name: Team A
+                memberCount: 12
+                createdAt: "2027-01-12T08:45:00+01:00"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+
+  parameters:
+    TeamId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de l'équipe
+      schema:
+        type: string
+        example: team_a1
+
+  schemas:
+    Team:
+      type: object
+      required: [id, name, memberCount, createdAt]
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: team_a1
+        name:
+          type: string
+          minLength: 1
+          example: Team A
+        memberCount:
+          type: integer
+          minimum: 0
+          readOnly: true
+          example: 12
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    Problem:
+      type: object
+      description: Erreur au format RFC 9457 (application/problem+json)
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          example: /problems/not-found
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+
+  responses:
+    Unauthenticated:
+      description: Pas de session valide
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: /problems/unauthenticated
+            title: Unauthenticated
+            status: 401
+            detail: A valid session is required.
+    NotFound:
+      description: La ressource n'existe pas ou n'est pas visible pour l'utilisateur
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: /problems/not-found
+            title: Not found
+            status: 404
+            detail: Team team_a1 does not exist.
