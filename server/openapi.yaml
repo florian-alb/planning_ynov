@@ -22,7 +22,7 @@ paths:
       tags: [Teams]
       operationId: getTeam
       summary: Lire une équipe
-      description: Accessible aux membres et aux admins de l'équipe.
+      description: Accessible aux membres de l'équipe et aux admins de son organisation.
       parameters:
         - $ref: "#/components/parameters/TeamId"
       responses:
@@ -34,9 +34,11 @@ paths:
                 $ref: "#/components/schemas/Team"
               example:
                 id: team_a1
+                organisationId: org_y1
                 name: Team A
-                memberCount: 12
-                createdAt: "2027-01-12T08:45:00+01:00"
+                employeeCount: 12
+                projectCount: 2
+                createdAt: "2027-01-12T07:45:00Z"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
@@ -62,21 +64,34 @@ components:
   schemas:
     Team:
       type: object
-      required: [id, name, memberCount, createdAt]
+      required: [id, organisationId, name, employeeCount, projectCount, createdAt]
       properties:
         id:
           type: string
           readOnly: true
           example: team_a1
+        organisationId:
+          type: string
+          readOnly: true
+          description: Organisation de l'équipe (obligatoire)
+          example: org_y1
         name:
           type: string
           minLength: 1
+          maxLength: 50
+          description: Unique dans l'organisation
           example: Team A
-        memberCount:
+        employeeCount:
           type: integer
           minimum: 0
           readOnly: true
           example: 12
+        projectCount:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 0 si l'équipe est son propre projet
+          example: 2
         createdAt:
           type: string
           format: date-time

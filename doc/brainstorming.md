@@ -1,5 +1,11 @@
 # Planning : décisions du brainstorming
 
+> **Mise à jour :** ce brainstorming précède les modèles de la base, qui font foi désormais (voir [planning-api.md](planning-api.md)). Ce qui a changé depuis :
+> - hiérarchie **1 organisation → 0..n équipes → 0..n projets** ; une équipe sans projet est son propre projet ;
+> - le **super-admin** crée les organisations et y invite les admins ; l'**admin** crée les équipes de son organisation et y ajoute les collaborateurs (rôle stocké dans `employees.role`) ;
+> - les types de statut sont devenus des **événements** communs à toutes les organisations (code, couleur, compte comme travaillé / télétravail, décompté des quotas, à valider, actif), sans caractéristique `onsite` ni `oncall` ;
+> - une saisie porte sur **une demi-journée** (matin / après-midi) : pas de journée entière, pas d'astreinte pour l'instant.
+
 Application web interne de gestion et de visualisation des plannings d'équipes : qui travaille, où et quand.
 
 ## Rôles

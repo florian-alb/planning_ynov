@@ -1,5 +1,7 @@
 # Planning : récap des étapes 1 et 2
 
+> **Archive :** première version des étapes 1 et 2, remplacée par [planning-api.md](planning-api.md), dérivé des modèles de la base.
+
 Planning est une API appelée par une application web. Elle permet à un manager de prévoir l'effectif de son équipe en demi-journées et de suivre les quotas d'événements (congés, télétravail, formations…).
 
 Deux rôles dans une équipe : **manager** et **membre**.

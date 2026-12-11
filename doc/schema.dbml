@@ -1,0 +1,289 @@
+Project planning {
+  database_type: 'PostgreSQL'
+  Note: '1 organisation -> 0..n teams -> 0..n projects. A team without projects is its own project.'
+}
+
+// ---------- Enums ----------
+
+Enum employee_type {
+  internal
+  external
+}
+
+Enum employee_role {
+  super_admin [note: 'creates organisations, invites their admins']
+  admin [note: 'creates the teams of their organisation, adds members']
+  member [note: 'collaborator of a team']
+}
+
+Enum event_period {
+  morning
+  afternoon
+}
+
+Enum approval_status {
+  pending
+  approved
+}
+
+Enum validation_decision {
+  approved
+  rejected
+}
+
+Enum rule_counts {
+  remote_days [note: 'entries whose event has count_as_telework']
+  worked_days [note: 'entries whose event has count_as_worked']
+}
+
+Enum rule_period {
+  month
+  year
+}
+
+Enum rule_target {
+  team
+  project
+  employee_type
+}
+
+Enum invitation_status {
+  pending
+  accepted
+  expired [note: 'also computed: pending + expires_at passed']
+}
+
+// ---------- Organisation, teams, projects ----------
+
+Table organisations {
+  id uuid [pk]
+  name varchar(100) [not null, unique]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'Created by a super-admin. Cannot be deleted while it has teams or employees (RESTRICT).'
+}
+
+Table teams {
+  id uuid [pk]
+  organisation_id uuid [not null]
+  name varchar(50) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    organisation_id
+    (organisation_id, name) [unique, name: 'uq_teams_organisation_name']
+    (id, organisation_id) [unique, name: 'uq_teams_id_organisation', note: 'target of the composite FK from employees']
+  }
+
+  Note: 'Created by an admin. Cannot be deleted while it has employees (RESTRICT). Deleting it deletes its projects and rules.'
+}
+
+Table projects {
+  id uuid [pk]
+  team_id uuid [not null]
+  name varchar(50) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    team_id
+    (team_id, name) [unique, name: 'uq_projects_team_name']
+  }
+}
+
+Table participations {
+  id uuid [pk]
+  project_id uuid [not null]
+  employee_id uuid [not null]
+  since date [not null, default: `CURRENT_DATE`]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    project_id
+    employee_id
+    (project_id, employee_id) [unique, name: 'uq_participations_project_employee']
+  }
+}
+
+// ---------- Employees ----------
+
+Table employees {
+  id uuid [pk]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  email varchar(255) [not null, unique]
+  type employee_type [not null]
+  role employee_role [not null, default: 'member']
+  is_active boolean [not null, default: true]
+  organisation_id uuid [null]
+  team_id uuid [null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    organisation_id
+    team_id
+  }
+
+  Note: '''
+  CHECK ck_employees_role_scope:
+    super_admin -> organisation_id NULL and team_id NULL
+    admin       -> organisation_id NOT NULL (team optional)
+    member      -> organisation_id NOT NULL and team_id NOT NULL
+  FK fk_employees_team_in_organisation: (team_id, organisation_id) -> teams(id, organisation_id),
+  so the team of an employee always belongs to their organisation.
+  '''
+}
+
+// ---------- Events and entries ----------
+
+Table events {
+  id uuid [pk]
+  code varchar(10) [not null, unique]
+  label varchar(100) [not null]
+  color varchar(7) [not null, note: '#RRGGBB (CHECK ck_events_color_format)']
+  count_as_worked boolean [not null, default: true]
+  count_as_telework boolean [not null, default: true]
+  decount_from_quota boolean [not null, default: true]
+  requires_approval boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'Global (no team or organisation). Cannot be deleted while entries use it (RESTRICT): deactivate it.'
+}
+
+Table special_events {
+  id uuid [pk]
+  code varchar(10) [not null, unique]
+  label varchar(100) [not null]
+  color varchar(7) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'Whole-day statuses outside the main events: on-call, info, possibly others. Cannot be deleted while entries use it (RESTRICT).'
+}
+
+Table event_entries {
+  id uuid [pk]
+  employee_id uuid [not null]
+  event_id uuid [not null]
+  date date [not null]
+  period event_period [not null]
+  note varchar(500) [null]
+  approval_status approval_status [not null, default: 'approved']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    employee_id
+    event_id
+    date
+    (employee_id, date, period) [unique, name: 'uq_event_entries_slot', note: 'one entry per half-day']
+  }
+}
+
+Table special_event_entries {
+  id uuid [pk]
+  employee_id uuid [not null]
+  special_event_id uuid [not null]
+  date date [not null]
+  note varchar(500) [null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    employee_id
+    special_event_id
+    date
+    (employee_id, special_event_id, date) [unique, name: 'uq_special_event_entries_day', note: 'same special event once per day']
+  }
+
+  Note: 'Whole day, no period. Adds up with the half-day event_entries and with other special events.'
+}
+
+Table validations {
+  id uuid [pk]
+  event_entry_id uuid [not null, unique]
+  decided_by_id uuid [null]
+  decision validation_decision [not null]
+  reason varchar(500) [null]
+  decided_at timestamptz [not null]
+
+  Note: 'A rejection deletes the entry (and so this row).'
+}
+
+// ---------- Rules ----------
+
+Table rules {
+  id uuid [pk]
+  team_id uuid [not null]
+  label varchar(100) [not null]
+  counts rule_counts [not null]
+  period rule_period [not null]
+  quota_limit numeric(5,1) [not null, note: 'CHECK > 0; "limit" in the API']
+  target rule_target [not null]
+  project_id uuid [null]
+  employee_type employee_type [null]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    team_id
+  }
+
+  Note: '''
+  CHECK ck_rules_target_consistency:
+    team          -> project_id NULL and employee_type NULL
+    project       -> project_id NOT NULL and employee_type NULL
+    employee_type -> employee_type NOT NULL and project_id NULL
+  '''
+}
+
+// ---------- Invitations ----------
+
+Table invitations {
+  id uuid [pk]
+  email varchar(255) [not null]
+  organisation_id uuid [not null]
+  token_hash varchar(64) [not null, unique, note: 'hash only, the token is in the email']
+  status invitation_status [not null, default: 'pending']
+  sent_at timestamptz [not null]
+  expires_at timestamptz [not null, note: 'sent_at + 7 days']
+  accepted_at timestamptz [null]
+  invited_by_id uuid [null, note: 'the super-admin']
+  employee_id uuid [null, note: 'the admin created on acceptance']
+
+  indexes {
+    email
+    organisation_id
+  }
+}
+
+// ---------- References (ON DELETE) ----------
+
+Ref: teams.organisation_id > organisations.id [delete: restrict]
+Ref: projects.team_id > teams.id [delete: cascade]
+Ref: participations.project_id > projects.id [delete: cascade]
+Ref: participations.employee_id > employees.id [delete: cascade]
+
+Ref: employees.organisation_id > organisations.id [delete: restrict]
+Ref: employees.(team_id, organisation_id) > teams.(id, organisation_id) [delete: restrict]
+
+Ref: event_entries.employee_id > employees.id [delete: cascade]
+Ref: event_entries.event_id > events.id [delete: restrict]
+Ref: special_event_entries.employee_id > employees.id [delete: cascade]
+Ref: special_event_entries.special_event_id > special_events.id [delete: restrict]
+Ref: validations.event_entry_id - event_entries.id [delete: cascade]
+Ref: validations.decided_by_id > employees.id [delete: set null]
+
+Ref: rules.team_id > teams.id [delete: cascade]
+Ref: rules.project_id > projects.id [delete: cascade]
+
+Ref: invitations.organisation_id > organisations.id [delete: cascade]
+Ref: invitations.invited_by_id > employees.id [delete: set null]
+Ref: invitations.employee_id > employees.id [delete: set null]
