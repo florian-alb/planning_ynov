@@ -1,13 +1,10 @@
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
+
+from server.core.settings import settings
+from server.routes.planning_routes import router as planning_router
 
 app = FastAPI()
 
+router = APIRouter(prefix=settings.API_PREFIX)
 
-@app.get("/")
-def read_root():
-    return {"Hello": "World"}
-
-
-@app.get("/items/{item_id}")
-def read_item(item_id: int, q: str | None = None):
-    return {"item_id": item_id, "q": q}
+app.include_router(planning_router)

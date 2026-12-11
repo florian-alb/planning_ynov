@@ -4,7 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Planning: a REST API (FastAPI + SQLAlchemy 2) behind an internal web app for team scheduling by **half-day** (who works, where, when) and tracking quotas on events (leave, remote work, training…). School project (Ynov, web services course). Code comments, docstrings and some docs are in French; `doc/planning-api.md` is in English.
+Planning: a REST API (FastAPI + SQLAlchemy 2) behind an internal web app for team scheduling by **half-day** (who works, where, when) and tracking quotas on events (leave, remote work, training…). School project (Ynov, web services course). Some docs are in French; `doc/planning-api.md` is in English.
+
+## Code comments
+
+- New comments and docstrings are **always in English** (existing French ones are legacy; translate them when touching that code).
+- Comment only what is strictly necessary: a non-obvious *why*, a constraint, a workaround. No docstrings or comments that restate the name or the code.
 
 Early stage: the data model is written, the API is mostly designed on paper, but almost nothing is implemented. `main.py` is still the FastAPI hello-world, `routes/planning_route.py` only declares an empty router (not mounted), and `repositories/`, `schemas/`, `services/` are empty placeholder packages. There is no Alembic setup and no `tests/` directory yet (even though `pyproject.toml` configures pytest for `tests/` and ruff excludes `alembic/versions`).
 

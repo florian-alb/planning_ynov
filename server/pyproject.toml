@@ -12,7 +12,8 @@ dependencies = [
     "alembic>=1.20.1",
     "httpx>=0.28.1",
     "sqlalchemy>=2",
-    "jours-feries-france >= 0.7.0"
+    "jours-feries-france >= 0.7.0",
+    "pydantic-settings>=2.16.4",
 ]
 
 [project.scripts]

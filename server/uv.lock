@@ -1237,6 +1237,7 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "jours-feries-france" },
+    { name = "pydantic-settings" },
     { name = "sqlalchemy" },
 ]
 
@@ -1251,6 +1252,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.166.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "jours-feries-france", specifier = ">=0.7.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "sqlalchemy", specifier = ">=2" },
 ]
 
