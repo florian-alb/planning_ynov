@@ -3,12 +3,11 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from server.models.base_model import (
     Base,
-    UTCDateTime,
     UUIDPrimaryKeyMixin,
     str_enum,
     utc_now,
@@ -51,11 +50,13 @@ class Invitation(UUIDPrimaryKeyMixin, Base):
         default=InvitationStatus.PENDING,
         nullable=False,
     )
-    sent_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(
-        UTCDateTime, default=default_expires_at, nullable=False
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
     )
-    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=default_expires_at, nullable=False
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     invited_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
     )

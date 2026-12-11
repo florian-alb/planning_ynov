@@ -22,7 +22,7 @@ uv run ruff check --fix . && uv run ruff format .
 `[tool.uv] package = false` with a `src/` layout means the `server` package is **not installed** in the venv: `import server...` fails unless `src` is on the path. Use `PYTHONPATH=src uv run python ...` for ad-hoc scripts. Quick model sanity check:
 
 ```bash
-PYTHONPATH=src uv run python -c "import server.models as m; from sqlalchemy import create_engine; m.Base.metadata.create_all(create_engine('sqlite://'))"
+PYTHONPATH=src uv run python -c "import server.models as m; from sqlalchemy.orm import configure_mappers; from sqlalchemy.schema import CreateTable; from sqlalchemy.dialects import postgresql; configure_mappers(); [print(CreateTable(t).compile(dialect=postgresql.dialect())) for t in m.Base.metadata.sorted_tables]"
 ```
 
 pytest is not a dependency yet; once tests exist under `server/tests/`, add it and run a single test with `uv run pytest tests/test_x.py::test_name`.
@@ -43,7 +43,7 @@ Hierarchy: **1 organisation → 0..n teams → 0..n projects**. A team with no p
 - A composite FK `(team_id, organisation_id) → teams(id, organisation_id)` guarantees an employee's team belongs to their organisation (hence the extra unique constraint `uq_teams_id_organisation` on teams). `Employee.team_id` has no plain `ForeignKey`; relationships use explicit `primaryjoin`/`foreign_keys`.
 - `EventEntry`: one per `(employee_id, date, period)` where period is `morning` / `afternoon`. Entries whose `Event.requires_approval` get a `Validation`; a rejection deletes the entry.
 - `Rule`: quota per team, counting `remote_days` or `worked_days` per `month`/`year`, targeting the team, a project, or an employee type (consistency enforced by `ck_rules_target_consistency`). **Exceeding a quota is only a warning, never a block.**
-- `Event` types are global (not scoped to an organisation); `SpecialEvent` is linked to nothing yet. Public holidays are computed with `jours-feries-france`, not stored.
+- `Event` types are global (not scoped to an organisation); `SpecialEvent` (on-call, info…) is recorded per whole day in `SpecialEventEntry`, unique per `(employee_id, special_event_id, date)`, cumulative with and independent of the half-day `EventEntry`. Public holidays are computed with `jours-feries-france`, not stored.
 - `Invitation`: super-admin invites an org admin; only `token_hash` is stored, 7-day TTL, `effective_status` reports `expired` without a DB write.
 
 See section 7 "Open points" of `doc/planning-api.md` for undecided questions (first super-admin creation, sign-in, global events…).
@@ -51,8 +51,9 @@ See section 7 "Open points" of `doc/planning-api.md` for undecided questions (fi
 ### Model conventions (`models/base_model.py`)
 
 - Every table uses `UUIDPrimaryKeyMixin`; most also use `TimestampMixin` (`created_at`/`updated_at`).
-- Enums are `StrEnum` stored via `str_enum(cls, name)`: non-native VARCHAR(20) with a CHECK constraint, persisting `.value`. Keep the code portable between SQLite and PostgreSQL (e.g. the color check uses `length`/`substr`, not regex).
-- Timestamps use `UTCDateTime`, which **rejects naive datetimes**: always use `utc_now()`.
+- Enums are `StrEnum` stored via `str_enum(cls, name)`: non-native VARCHAR(20) with a CHECK constraint, persisting `.value`.
+- **PostgreSQL only**: no SQLite portability is kept. PostgreSQL features (regex checks, `timestamptz`) are fine.
+- Timestamps are `DateTime(timezone=True)` (`timestamptz`); create them with `utc_now()`, never a naive `datetime.now()`.
 - Deletion semantics are deliberate: organisations, teams with employees, and events in use are protected by `ondelete="RESTRICT"` + `passive_deletes="all"` (so the ORM doesn't null the FK); children like projects, rules, entries cascade. Services are expected to check first and map `IntegrityError` to the matching 409/422 problem type.
 - Every new model must be imported and listed in `models/__init__.py`. Cross-model type hints go under `TYPE_CHECKING`.
 

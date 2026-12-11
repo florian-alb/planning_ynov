@@ -3,13 +3,12 @@ import uuid
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from server.models.base_model import (
     Base,
     TimestampMixin,
-    UTCDateTime,
     UUIDPrimaryKeyMixin,
     str_enum,
     utc_now,
@@ -45,10 +44,8 @@ class EventBase(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 class Event(EventBase):
     __tablename__ = "events"
     __table_args__ = (
-        # Portable check (SQLite/PostgreSQL); the hexadecimal format is validated by Pydantic.
-        CheckConstraint(
-            "length(color) = 7 AND substr(color, 1, 1) = '#'", name="ck_events_color_format"
-        ),
+        # PostgreSQL regex: # followed by 6 hexadecimal digits.
+        CheckConstraint("color ~ '^#[0-9A-Fa-f]{6}$'", name="ck_events_color_format"),
     )
 
     count_as_worked: Mapped[bool] = mapped_column(default=True, nullable=False)
@@ -119,7 +116,9 @@ class Validation(UUIDPrimaryKeyMixin, Base):
         str_enum(ValidationDecision, "validation_decision"), nullable=False
     )
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    decided_at: Mapped[dt.datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
+    decided_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     event_entry: Mapped["EventEntry"] = relationship(back_populates="validation")
     decided_by: Mapped["Employee | None"] = relationship()
